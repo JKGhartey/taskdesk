@@ -1522,7 +1522,7 @@ function Ticking({ on, turn, children }: { on: boolean; turn?: number; children:
 type RowActions = {
   editQueued: (ev: Extract<ChatEvent, { kind: "user" }>) => void;
   cancelQueued: (eventId: string) => void;
-  jumpToQuote: (q: Quote) => void;
+  jumpToQuote: (q: Quote, replyId: string) => void;
   react: (eventId: string, emoji: string, on: boolean) => void;
   scrollToEvent: (id: string, mark?: boolean) => boolean;
   sendNow: (eventId: string) => void;
@@ -1716,6 +1716,16 @@ export function Chat(props: {
     [events, picks],
   );
   const quoteIds = useMemo(() => new Set(quotable.map((e) => e.id)), [quotable]);
+  // A reply can itself be local or files-only, so count earlier quotable messages in the full event order.
+  const quoteEnds = useMemo(() => {
+    const ends = new Map<string, number>();
+    let n = 0;
+    for (const ev of events ?? []) {
+      if (ev.kind === "user") ends.set(ev.id, n);
+      if (quoteIds.has(ev.id)) n++;
+    }
+    return ends;
+  }, [events, quoteIds]);
   const canQuote = (ev: { id: string }) => quoteIds.has(ev.id);
   // The newest actions for the memoized chat rows (`rowsEl`): set on every render, called through `stable`.
   const latest = useRef<RowActions | null>(null);
@@ -1723,7 +1733,7 @@ export function Chat(props: {
     () => ({
       editQueued: (ev) => latest.current?.editQueued(ev),
       cancelQueued: (id) => latest.current?.cancelQueued(id),
-      jumpToQuote: (q) => latest.current?.jumpToQuote(q),
+      jumpToQuote: (q, id) => latest.current?.jumpToQuote(q, id),
       react: (id, emoji, on) => latest.current?.react(id, emoji, on),
       scrollToEvent: (id, mark) => latest.current?.scrollToEvent(id, mark) ?? false,
       sendNow: (id) => latest.current?.sendNow(id),
@@ -1873,8 +1883,8 @@ export function Chat(props: {
     }
     return true;
   };
-  const jumpToQuote = (q: Quote) => {
-    const src = sourceOf(quotable, q);
+  const jumpToQuote = (q: Quote, replyId: string) => {
+    const src = sourceOf(quotable, q, quoteEnds.get(replyId) ?? 0);
     if (!src || !scrollToEvent(src.id)) flashNote(tr("That message is no longer in this chat"));
   };
   // A long chat paints its end first, so the task opens at once; the rest follows right after the first frame.
@@ -2024,7 +2034,7 @@ export function Chat(props: {
     const others = paths.filter((p) => !images.includes(p));
     const before = paths.length ? files.restore([...images.map((path) => ({ path, image: true })), ...others.map((path) => ({ path, image: false }))]) : 0;
     const { quote: q, body } = splitQuote(bodyOf(ev.text));
-    if (q) setQuote({ ...q, id: sourceOf(quotable, q)?.id ?? "" });
+    if (q) setQuote({ ...q, id: sourceOf(quotable, q, quoteEnds.get(ev.id) ?? 0)?.id ?? "" });
     const text = (q ? body.trim() : bodyOf(ev.text)).replace(/\[image[ \u00A0]#(\d+)\]/g, (_, n: string) => imageRef(Number(n) + before));
     setDraft((cur) => (cur.trim() ? `${text}\n\n${cur}` : text));
     onOpenComposer();
@@ -2477,8 +2487,8 @@ export function Chat(props: {
           </div>
         )}
         <UserMsg
-          onQuote={stable.jumpToQuote}
-          quoteSource={(q) => sourceOf(quotable, q)?.text}
+          onQuote={(q) => stable.jumpToQuote(q, ev.id)}
+          quoteSource={(q) => sourceOf(quotable, q, quoteEnds.get(ev.id) ?? 0)?.text}
           text={ev.explain ? explainText(ev.text) : ev.text}
           voice={ev.voice}
           onVoiceRetry={ev.voice && !ev.local ? () => api.retryVoice(task.id, ev.id) : undefined}

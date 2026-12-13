@@ -85,9 +85,9 @@ export function whoOf(ev: { kind: string; by?: string; person?: string }, me: st
   return `${nameOf(ev.person)}'s message`;
 }
 
-/** The newest of `events` whose excerpt is this quote's: where a click on a quote jumps to. */
-export function sourceOf<E extends { id: string; text: string }>(events: E[], quote: Quote): E | undefined {
-  for (let i = events.length - 1; i >= 0; i--) if (excerptOf(events[i].text) === quote.excerpt) return events[i];
+/** The newest of `events` before `end` whose excerpt matches. A sent reply cannot quote itself or a later message. */
+export function sourceOf<E extends { id: string; text: string }>(events: E[], quote: Quote, end = events.length): E | undefined {
+  for (let i = end - 1; i >= 0; i--) if (excerptOf(events[i].text) === quote.excerpt) return events[i];
   return undefined;
 }
 

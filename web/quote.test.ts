@@ -61,3 +61,14 @@ test("sourceOf finds the newest message with that excerpt", () => {
   assert.equal(sourceOf(evs, { who: "x", excerpt: "Shall I merge?" })?.id, "3");
   assert.equal(sourceOf(evs, { who: "x", excerpt: "nope" }), undefined);
 });
+
+test("a sent reply can quote only messages that precede it", () => {
+  const q = { who: "the agent's message", excerpt: "Ready." };
+  const reply = { id: "reply", text: withQuote("Ready.", q) };
+  const original = { id: "earlier", text: "Ready." };
+  const later = { id: "later", text: "Ready." };
+  const saved = splitQuote(reply.text).quote!;
+  assert.equal(sourceOf([original, reply], saved, 1)?.id, original.id);
+  assert.equal(sourceOf([original, reply, later], saved, 1)?.id, original.id);
+  assert.equal(sourceOf([reply, later], saved, 0), undefined);
+});
