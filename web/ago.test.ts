@@ -37,7 +37,9 @@ test("agoText seconds: now, seconds, minutes, hours and future clamping", () => 
   assert.equal(agoText(NOW - 59_499, NOW, { seconds: true }), "59 s ago");
   assert.equal(agoText(NOW - 59_500, NOW, { seconds: true }), "1 min ago");
   assert.equal(agoText(NOW - 3 * MIN, NOW, { seconds: true }), "3 min ago");
-  assert.equal(agoText(NOW - 3599 * SEC, NOW, { seconds: true }), "60 min ago");
+  assert.equal(agoText(NOW - (59 * MIN + 29 * SEC), NOW, { seconds: true }), "59 min ago");
+  assert.equal(agoText(NOW - (59 * MIN + 30 * SEC), NOW, { seconds: true }), "1 h ago");
+  assert.equal(agoText(NOW - 3599 * SEC, NOW, { seconds: true }), "1 h ago");
   assert.equal(agoText(NOW - 3600 * SEC, NOW, { seconds: true }), "1 h ago");
   assert.equal(agoText(NOW - 2 * HOUR, NOW, { seconds: true }), "2 h ago");
   assert.equal(agoText(NOW - 72 * HOUR, NOW, { seconds: true }), "72 h ago");
@@ -49,10 +51,17 @@ test("agoText date: just now, minutes, hours and locale-date fallback at >= 24h"
   assert.equal(agoText(NOW + 10 * MIN, NOW, { date: true }), "just now");
   assert.equal(agoText(NOW - 59_500, NOW, { date: true }), "1 min ago");
   assert.equal(agoText(NOW - 3 * MIN, NOW, { date: true }), "3 min ago");
-  assert.equal(agoText(NOW - 3599 * SEC, NOW, { date: true }), "60 min ago");
+  assert.equal(agoText(NOW - (59 * MIN + 29 * SEC), NOW, { date: true }), "59 min ago");
+  assert.equal(agoText(NOW - (59 * MIN + 30 * SEC), NOW, { date: true }), "1 h ago");
+  assert.equal(agoText(NOW - 3599 * SEC, NOW, { date: true }), "1 h ago");
   assert.equal(agoText(NOW - 3600 * SEC, NOW, { date: true }), "1 h ago");
   assert.equal(agoText(NOW - 23 * HOUR, NOW, { date: true }), "23 h ago");
-  assert.equal(agoText(NOW - 86_399 * SEC, NOW, { date: true }), "24 h ago");
+  assert.equal(agoText(NOW - (23 * HOUR + 29 * MIN), NOW, { date: true }), "23 h ago");
+  // 23 h 30 min and more round to 24 h: that is a day, so the date shows, as it does from 24 h on.
+  const almostDay = NOW - (23 * HOUR + 30 * MIN);
+  assert.equal(agoText(almostDay, NOW, { date: true }), new Date(almostDay).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  const lastSecond = NOW - 86_399 * SEC;
+  assert.equal(agoText(lastSecond, NOW, { date: true }), new Date(lastSecond).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
 
   const oneDayAgo = NOW - DAY;
   assert.equal(agoText(oneDayAgo, NOW, { date: true }), new Date(oneDayAgo).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
